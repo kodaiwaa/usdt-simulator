@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>USDT最大化シミュレーター</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm money tool, numbers first, plain Japanese
+   IDEA: a ledger slip — choices on one side, the result printed large
+   PICTURE: live result figure, the account tree, monthly growth bars
+   COLOUR and TYPE: ice ground, ink, one hot pink; Space Grotesk figures, Noto Sans JP text
+   LAYOUT: steps+presets, result beside inputs, tree, months, accounts, ranking, compare, text, assumptions */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--card:light-dark(#ffffff,#0c3242);--line:light-dark(#b9dbe6,#1d4b5c);--mut:light-dark(#3d6372,#9cc3d1);--hot:#ff2e7e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(16px,3vw,32px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1,h2{font-weight:700;line-height:1.15;text-wrap:balance;margin:0 0 .4em}h1{font-size:clamp(26px,5vw,40px)}h2{font-size:21px}
+.num{font-family:"Space Grotesk","Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums}
+.card{background:var(--card);border-radius:14px;padding:clamp(14px,2.5vw,24px)}.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:left}th{color:var(--mut);font-weight:400}.r{text-align:right}
+button{font:15px "Noto Sans JP",sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer}button:focus-visible,input:focus,select:focus,summary:focus-visible{outline:2px solid var(--hot);outline-offset:1px}
+@media(max-width:600px){table{font-size:13px}.stack tr.hd{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8.5em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;color:var(--mut)}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+
+<style>.warn{display:inline-block;background:var(--hot);color:#fff;border-radius:6px;padding:4px 10px;font-size:14px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0;padding:0;list-style:none;counter-reset:s}
+.steps li{background:var(--card);border-radius:12px;padding:10px 12px 10px 44px;position:relative;font-size:14px;line-height:1.5;counter-increment:s}
+.steps li::before{content:counter(s);position:absolute;left:12px;top:10px;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:700 14px "Space Grotesk",sans-serif}
+.pre{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pre span{font-size:14px;color:var(--mut);width:100%}.pre button{background:var(--ink);color:var(--bg);border:0}
+@media(max-width:700px){.steps{grid-template-columns:1fr;gap:4px}.steps li{background:none;padding:2px 0 2px 34px}.steps li::before{left:0;top:3px}.steps li br{display:none}.steps li b::after{content:"："}
+.pre{display:grid;grid-template-columns:1fr 1fr}.pre span{grid-column:1/-1}.pre button{font-size:14px;padding:6px 8px;line-height:1.35}}</style>
+<header class="band" style="padding-bottom:4px">
+ <h1>USDT最大化シミュレーター</h1>
+ <div class="warn">日利の上限が毎日満額出た場合の理論値です。利回りの約束ではありません</div>
+ <p class="note" style="margin:6px 0 0">数字はMOKKE AIのエナジーをUSDT表記にしたものです。実際のUSDTと1:1で換算できるかは未確認です。</p>
+ <ol class="steps">
+  <li><b>金額と期間を入れる</b><br>下のボタンでも選べます</li>
+  <li><b>目的を選ぶ</b><br>迷ったら「総資産」。すぐ出したいなら「出せる額」</li>
+  <li><b>結果を見る</b><br>一番増える組み方が自動で出ます。自分のやり方で見るときは、構成・ロック・報酬を選んで固定します</li>
+ </ol>
+ <div class="pre" id="presets"><span>例から始める：</span>
+  <button type="button" data-p="0">50万・2ヶ月（前回の組み方）</button>
+  <button type="button" data-p="1">100万・6ヶ月で最大</button>
+  <button type="button" data-p="2">原資回収（元本2ヶ月→積立12ヶ月）</button>
+  <button type="button" data-p="3">停止リスク月5%で一番いい回し方</button>
+ </div>
+</header>
+
+<style>
+.calc{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:20px;align-items:start}
+.res{background:var(--ink);color:var(--bg);border-radius:14px;padding:clamp(18px,3vw,30px)}
+.big{font-size:clamp(40px,8vw,64px);line-height:1;font-weight:700;margin:6px 0 4px}.big small{font-size:18px;margin-left:6px}
+.res .lab{opacity:.8;font-size:14px}.res .row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid color-mix(in srgb,var(--bg) 25%,transparent);font-size:15px}.res .row span:last-child{text-align:right;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.chip{border:1px solid color-mix(in srgb,var(--bg) 40%,transparent);border-radius:20px;padding:3px 10px;font-size:13px}
+.alerts{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:6px}.alerts li{font-size:14px;border-left:3px solid var(--hot);padding-left:8px}
+.better{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}.better button,.acts button{background:var(--bg);color:var(--ink);border:0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.st{font-size:13px;min-height:1.2em;margin-top:6px}
+.hot{color:var(--hot)}
+form{background:var(--card);border-radius:14px;padding:18px;display:grid;gap:14px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut)}.help{font-size:13px;color:var(--mut);margin:-6px 0 0}
+input,select{font:16px "Noto Sans JP",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px;width:100%}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.qk{display:flex;flex-wrap:wrap;gap:6px}.qk button{min-height:36px;padding:0 10px;font-size:14px;background:var(--bg)}
+details{border-top:1px solid var(--line);padding-top:6px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:15px}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:6px}
+@media(max-width:700px){.calc{grid-template-columns:1fr}}
+</style>
+<section class="band calc" style="padding-top:12px">
+<div class="res" id="res" aria-live="polite">
+ <div class="lab" id="goalLab">総資産</div>
+ <div class="big num" id="big">—</div>
+ <div id="rows"></div>
+ <div class="chips" id="chips"></div>
+ <ul class="alerts" id="alerts"></ul>
+ <div class="better" id="better"></div>
+ <div class="acts"><button type="button" id="copy">テキストをコピー</button><button type="button" id="keep">保存して比べる</button></div>
+ <div class="st" id="st"></div>
+</div>
+<form id="f" autocomplete="off">
+ <label>投入総額<input id="total" type="number" inputmode="numeric" min="1000" step="1000" value="1000000"></label>
+ <div class="qk" data-t="total"><button type="button" data-v="100000">10万</button><button type="button" data-v="500000">50万</button><button type="button" data-v="1000000">100万</button><button type="button" data-v="3000000">300万</button><span class="help" id="cap" style="margin:0;align-self:center"></span></div>
+ <label>運用期間（月）<input id="months" type="number" inputmode="numeric" min="1" max="24" value="6"></label>
+ <div class="qk" data-t="months"><button type="button" data-v="1">1ヶ月</button><button type="button" data-v="2">2ヶ月</button><button type="button" data-v="3">3ヶ月</button><button type="button" data-v="6">6ヶ月</button><button type="button" data-v="12">12ヶ月</button></div>
+ <label>目的<select id="goal"><option value="total">総資産を最大（ロック中も含む）</option><option value="net">期間の最後に出せる額を最大</option><option value="ev">停止リスク込みの見込みを最大</option></select></label>
+ <p class="help" id="goalHelp"></p>
+ <label id="riskBox">停止リスク（1ヶ月あたり%）<input id="risk" type="number" inputmode="decimal" min="0" max="99" step="1" value="5"></label>
+ <label>口座の構成<select id="fs"></select></label>
+ <div class="two"><label>元本のロック<select id="fp"></select></label><label>元本を回す期間<select id="pm"></select></label></div>
+ <p class="help">ロックが長いほど日利は高くなりますが、その間は出せません。途中で元本を引き出すと（原資回収）、そのあとは積立だけで回ります。</p>
+ <label>毎日の報酬の扱い<select id="fm"></select></label>
+ <p class="help">積立＝毎日の報酬をロックして、その運用益も積み立てる（複利）。</p>
+ <button type="button" id="autoAll">全部「自動」に戻す</button>
+ <details><summary>日利・報酬・手数料などの設定</summary>
+  <div class="grid4">
+   <label>30日 日利%<input id="r30" type="number" step="0.01" value="0.30"></label>
+   <label>90日 日利%<input id="r90" type="number" step="0.01" value="0.35"></label>
+   <label>180日 日利%<input id="r180" type="number" step="0.01" value="0.40"></label>
+   <label>360日 日利%<input id="r360" type="number" step="0.01" value="0.50"></label>
+   <label>日利の出方（上限の%）<input id="eff" type="number" step="5" value="100"></label>
+   <label>ユニ 1段上%<input id="u1" type="number" step="0.5" value="10"></label>
+   <label>ユニ 2段上%<input id="u2" type="number" step="0.5" value="5"></label>
+   <label>タイトル F1%<input id="t1" type="number" step="1" value="10"></label>
+   <label>タイトル F2%<input id="t2" type="number" step="1" value="20"></label>
+   <label>タイトル F3%<input id="t3" type="number" step="1" value="30"></label>
+   <label>出金手数料%<input id="fee" type="number" step="0.5" value="8"></label>
+   <label>手数料/口座<input id="fx" type="number" step="1" value="3"></label>
+   <label>1口座の最低額<input id="min" type="number" step="100" value="1000"></label>
+   <label>単位<select id="unit"><option>USDT</option><option>エナジー</option></select></label>
+   <label>開始日<input id="start" type="date"></label>
+  </div>
+  <label style="margin-top:10px">ランクの決め方<select id="rank"><option value="count">直下の口座数（2口座以上でF2、F2が2口座以上でF3）</option><option value="pos">段の位置（メイン→サブ→一番下の順にF3→F2→F1）</option></select></label>
+  <p class="help" style="margin-top:6px">「日利の出方」を80にすると、上限の8割しか出なかった場合を計算します。</p>
+  <button type="button" id="reset" style="margin-top:6px">設定を初期値に戻す</button>
+ </details>
+</form>
+</section>
+
+<style>.tree{display:grid;gap:0}.lvl{position:relative;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding-top:16px}.lvl:first-child{padding-top:0}.lvl+.lvl::before{content:"";position:absolute;top:2px;left:50%;width:2px;height:11px;background:var(--line)}
+.grp{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:6px;border:1px dashed var(--line);border-radius:12px}
+.nd{display:grid;gap:0;text-align:center;background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:6px 10px;min-width:96px;font-size:13px;line-height:1.35}.nd b{font-size:14px}.nd em{font-style:normal;font-size:16px;font-weight:700}.nd.r2{border-color:var(--ink)}.nd.r3{border-color:var(--hot)}</style>
+<section class="band" style="padding-top:0"><div class="card">
+ <h2>口座の組み方</h2>
+ <div class="tree" id="tree"></div>
+ <p class="note">数字は初期の金額。月利＝1ヶ月目に元本の運用から入る報酬（運用益＋ユニ＋タイトル）÷初期の金額。</p>
+</div></section>
+
+<style>.bars{display:grid;gap:6px;margin:6px 0 10px}.bar{display:grid;grid-template-columns:3.6em minmax(0,1fr) 7.5em;gap:8px;align-items:center;font-size:14px}.trk{display:flex;height:18px}.trk i{display:block;height:100%;background:var(--ink)}.trk i.c{background:var(--hot)}.trk i:first-child{border-radius:4px 0 0 4px}.trk i:last-child{border-radius:0 4px 4px 0}.bar b{text-align:right;font-weight:500}
+.lg{display:flex;gap:14px;font-size:13px;color:var(--mut)}.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;background:var(--ink)}.lg i.c{background:var(--hot)}</style>
+<section class="band" style="padding-top:0"><div class="card">
+ <h2>月ごとの推移</h2>
+ <div class="lg"><span><i></i>手元以外の残高（元本・積立など）</span><span><i class="c"></i>出金済み（手数料後）</span></div>
+ <div class="bars" id="bars"></div>
+ <div class="scroll"><table id="mt"></table></div>
+ <p class="note">報酬＝その月の運用益＋ユニ＋タイトル（手数料前）。</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="card">
+ <h2>口座ごとの内訳</h2>
+ <table class="stack" id="at"></table>
+ <p class="note">元本からの報酬＝元本の運用から入った報酬。積立からの報酬＝積み立てた分の運用から入った報酬（複利の分）。期末＝元本＋積立＋未出金。毎月出金した分と再投入待ちの分は入りません。</p>
+ <details><summary>1ヶ月目の内訳（数字の根拠）</summary><div id="why" style="font-size:14px"></div></details>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="card">
+ <h2>ほかの回し方（上位8件）</h2>
+ <table class="stack" id="rt"></table>
+ <p class="note">行をタップすると、その回し方に固定して表示します。</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="card">
+ <h2>保存した結果と比べる</h2>
+ <table class="stack" id="ct"></table>
+ <p class="note" id="cnote">結果の「保存して比べる」で、ここに最大6件まで残せます（この端末のブラウザにだけ保存）。</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="card">
+ <h2>共有用テキスト</h2>
+ <textarea id="txt" readonly rows="14" style="width:100%;font:14px/1.6 'Noto Sans JP',sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px"></textarea>
+ <p class="note">コピーできないときは、長押しで全選択してコピーしてください。</p>
+</div></section>
+
+<section class="band" style="padding-top:0;padding-bottom:96px"><div class="card">
+ <h2>計算の前提</h2>
+ <ul style="margin:0;padding-left:1.2em;font-size:15px">
+  <li>日利は各プランの上限が毎日出る前提です（「日利の出方」で下げられます）。1ヶ月は30日で計算します。</li>
+  <li>上の段は最低額にして、残りを一番下の口座に均等に入れます。</li>
+  <li>ユニは1段上が10%、2段上が5%です。タイトルは上のランクとの差額です。どちらも全プランの運用益（積立の運用益を含む）に付き、報酬そのものには付きません。</li>
+  <li>報酬は翌日から運用されます。積立はロック日数が過ぎると出せますが、期間の最後までそのまま運用する前提です。</li>
+  <li>再投入はロック明けごとに、手数料を引いて一番下の口座に均等に足します。毎月出金は30日ごとに手数料がかかります。</li>
+  <li>「出せる額」と「見込み」が目的のときは、期間内に明けない元本ロックはしません。</li>
+  <li>停止リスクは、その月に運営が止まり、中の残高がゼロになる確率です。見込みには、期間内に出金できた分だけを入れます。</li>
+ </ul>
+</div></section>
+
+<style>.sb{position:fixed;left:0;right:0;bottom:0;display:none;align-items:center;justify-content:space-between;gap:10px;background:var(--ink);color:var(--bg);padding:10px max(4vw,14px) calc(10px + env(safe-area-inset-bottom));z-index:5;box-shadow:0 -4px 16px rgba(0,0,0,.2)}.sb.on{display:flex}.sb b{font-size:22px}.sb span{font-size:12px;opacity:.8;display:block}.sb button{background:var(--bg);color:var(--ink);border:0}</style>
+<div class="sb" id="sb"><div><span id="sbL"></span><b class="num" id="sbV"></b></div><button type="button" id="sbB">結果を見る</button></div>
+
+<script>
+{
+const PLANS=[30,90,180,360],MODES=['s360','s180','s90','s30','re','out'];
+const Z=n=>new Array(n).fill(0),sum=v=>v.reduce((s,x)=>s+x,0);
+function structs(){
+  const L=[{id:'1',name:'1口座だけ',short:'1口座'}];
+  for(const k of [1,2,3,4])L.push({id:'2-'+k,k,name:`2段・${1+k}口座（メインの下に${k}）`,short:`2段${1+k}口座`});
+  for(const m of [2,3])for(const n of [1,2,3])L.push({id:`3-${m}-${n}`,m,n,name:`3段・${1+m+m*n}口座（サブ${m}・各下に${n}）`,short:`3段${1+m+m*n}口座`});
+  return L}
+function build(s,c){
+  const a=[{nm:'メイン',p:-1}];
+  if(s.k)for(let i=0;i<s.k;i++)a.push({nm:'サブ'+(i+1),p:0});
+  if(s.m){const sub=[];for(let i=0;i<s.m;i++){sub.push(a.length);a.push({nm:'サブ'+(i+1),p:0})}
+    let no=s.m;for(const f of sub)for(let j=0;j<s.n;j++)a.push({nm:'サブ'+(++no),p:f})}
+  a.forEach(x=>x.ch=[]);a.forEach((x,i)=>{if(x.p>=0)a[x.p].ch.push(i)});
+  const lv=a.filter(x=>!x.ch.length).length,up=a.length-lv,each=(c.total-up*c.min)/lv;
+  if(!(each>=c.min))return null;
+  a.forEach(x=>x.amt=x.ch.length?c.min:each);
+  for(let i=a.length-1;i>=0;i--){const r=a[i].ch.map(j=>a[j].rk);
+    a[i].rk=c.rank==='pos'?Math.min(3,1+(r.length?Math.max(...r):0)):(r.filter(v=>v>=2).length>=2?3:r.length>=2?2:1)}
+  a.forEach(x=>{x.anc=[];let p=x.p;while(p>=0){x.anc.push(p);p=a[p].p}});
+  return a}
+function sim(s,pp,mode,pm,c){
+  const a=build(s,c);if(!a)return null;
+  const D=c.months*30,N=a.length,rp=c.rate[pp]*c.eff,sl=mode[0]==='s'?+mode.slice(1):0,rs=sl?c.rate[sl]*c.eff:0;
+  const full=pm==='full',E=full?D:pm*30,keep=c.goal!=='total';
+  const P=a.map(x=>x.amt),S=Z(N),dep=a.map(()=>[]),pend=Z(N),incP=Z(N),incS=Z(N),inc1=Z(N),own1=Z(N),uni1=Z(N),tit1=Z(N),dP=Z(N),dS=Z(N);
+  const leaves=[];a.forEach((x,i)=>{if(!x.ch.length)leaves.push(i)});
+  let active=!(keep&&full&&pp>D),cash=0,pool=0,fees=0,mInc=0,pOut=0;const months=[];
+  for(let d=1;d<=D;d++){
+    dP.fill(0);dS.fill(0);const m1=d<=30;
+    for(let i=0;i<N;i++){
+      const eP=active?P[i]*rp:0,eS=S[i]*rs;if(!eP&&!eS)continue;
+      const x=a[i];dP[i]+=eP;dS[i]+=eS;if(m1)own1[i]+=eP;
+      const g=(j,f,t)=>{dP[j]+=eP*f;dS[j]+=eS*f;if(m1)t[j]+=eP*f};
+      if(x.anc.length)g(x.anc[0],c.u1,uni1);
+      if(x.anc.length>1)g(x.anc[1],c.u2,uni1);
+      let mx=c.t[x.rk];
+      for(const j of x.anc){const r=c.t[a[j].rk];if(r>mx){g(j,r-mx,tit1);mx=r}}
+    }
+    for(let i=0;i<N;i++){const v=dP[i]+dS[i];if(!v)continue;
+      incP[i]+=dP[i];incS[i]+=dS[i];if(m1)inc1[i]+=dP[i];mInc+=v;
+      if(sl){S[i]+=v;dep[i].push([d,v])}else if(mode==='re')pool+=v;else pend[i]+=v}
+    if(active&&d%pp===0){
+      if(!full&&d>=E){const t=sum(P),net=Math.max(0,t*(1-c.fee)-c.fx*N);cash+=net;fees+=t-net;P.fill(0);active=false;pOut=d}
+      else{
+        if(mode==='re'&&pool>0){const net=pool*(1-c.fee)-c.fx*N;fees+=pool-Math.max(net,0);if(net>0)leaves.forEach(i=>P[i]+=net/leaves.length);pool=0}
+        if(full&&keep&&d+pp>D)active=false;
+      }
+    }
+    if(d%30===0){
+      if(mode==='out'){const t=sum(pend);pend.fill(0);if(t>0){const net=Math.max(0,t*(1-c.fee)-c.fx*N);cash+=net;fees+=t-net}}
+      months.push({inc:mInc,P:sum(P),S:sum(S),cash,tot:sum(P)+sum(S)+pool+sum(pend)+cash});mInc=0;
+    }
+  }
+  const pLock=active&&D%pp!==0,pFree=pLock?0:sum(P);
+  let sFree=0,sMin=0,sMax=0;
+  dep.forEach(l=>{for(const[d,v]of l){if(D-d>=sl)sFree+=v;else{const u=d+sl;if(!sMin||u<sMin)sMin=u;if(u>sMax)sMax=u}}});
+  const gross=pFree+sFree+pool+sum(pend),endFee=gross>0?Math.min(gross,gross*c.fee+c.fx*N):0,endNet=gross-endFee;
+  const total=sum(P)+sum(S)+pool+sum(pend)+cash,net=cash+endNet;
+  let ev=net;
+  if(c.goal==='ev'){const q=1-c.risk;let prev=0;ev=0;months.forEach((m,i)=>{ev+=q**(i+1)*(m.cash-prev);prev=m.cash});ev+=q**c.months*endNet}
+  return {s,pp,mode,pm,a,P,S,pend,incP,incS,inc1,own1,uni1,tit1,months,total,net,ev,locked:total-cash-gross,fees:fees+endFee,
+    pUnlock:pLock?Math.ceil(D/pp)*pp:0,pOut,sMin,sMax,score:c.goal==='total'?total:c.goal==='net'?net:ev}}
+const sortR=o=>o.sort((x,y)=>(Math.round(y.score)-Math.round(x.score))||(x.a.length-y.a.length));
+function optimize(c,all){
+  const f=all?{fs:'auto',fp:'auto',fm:'auto',pm:'auto'}:c;
+  const SS=structs().filter(s=>f.fs==='auto'||f.fs===s.id),PP=PLANS.filter(p=>f.fp==='auto'||+f.fp===p),MM=MODES.filter(m=>f.fm==='auto'||f.fm===m);
+  const pm0=f.pm==='auto'?'full':f.pm,out=[];
+  for(const s of SS)for(const pp of PP)for(const m of MM){const r=sim(s,pp,m,pm0,c);if(r)out.push(r)}
+  sortR(out);
+  if(f.pm==='auto'&&c.goal==='ev'){
+    const seen=new Set(),top=[];
+    for(const r of out){const k=r.pp+r.mode;if(seen.has(k))continue;seen.add(k);top.push(r);if(top.length>=8)break}
+    for(const r of top)for(let k=r.pp/30;k<c.months;k+=r.pp/30){const x=sim(r.s,r.pp,r.mode,k,c);if(x)out.push(x)}
+    sortR(out);
+  }
+  return out}
+
+const $=id=>document.getElementById(id);
+const F=n=>Math.round(n).toLocaleString('ja-JP');
+const P1=n=>(isFinite(n)?n:0).toLocaleString('ja-JP',{minimumFractionDigits:1,maximumFractionDigits:1});
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const RK=['','F1','F2','F3'],ST=structs();
+const man=n=>n>=10000&&Math.round(n)%10000===0?(Math.round(n)/10000).toLocaleString('ja-JP')+'万':F(n);
+const GL={total:'総資産（ロック中も含む・手数料前）',net:'期間の最後に出せる額（手数料後）',ev:'停止リスク込みの見込み（出金できる額）'};
+const GH={total:'ロック中の分も含めた、全部の残高が一番大きくなる回し方を探します。',net:'期間の最後に、手数料を引いて実際に出金できる額が一番大きくなる回し方を探します。',ev:'運営が途中で止まる確率を入れて、出金できる額の見込みが一番大きくなる回し方を探します。'};
+const ids=['total','months','goal','risk','fs','fp','pm','fm','r30','r90','r180','r360','eff','u1','u2','t1','t2','t3','fee','fx','min','unit','start','rank'];
+const SET=['r30','r90','r180','r360','eff','u1','u2','t1','t2','t3','fee','fx','min','unit','rank'];
+const defs={};SET.forEach(i=>defs[i]=$(i).value);
+const PRE=[{total:500000,months:2,goal:'total',fs:'3-2-2',fp:'30',pm:'full',fm:'s360'},{total:1000000,months:6,goal:'total',fs:'auto',fp:'auto',pm:'auto',fm:'auto'},{total:500000,months:12,goal:'total',fs:'3-2-2',fp:'30',pm:'2',fm:'s360'},{total:500000,months:12,goal:'ev',risk:5,fs:'auto',fp:'auto',pm:'auto',fm:'auto'}];
+const pctv=i=>(+$(i).value||0).toFixed(2)+'%';
+const modeL=m=>m[0]==='s'?`毎日、${m.slice(1)}日ロックで積み立てる（日${pctv('r'+m.slice(1))}・複利）`:m==='re'?'元本に足して回す（ロック明けごと）':'毎月引き出す';
+const modeO=m=>m[0]==='s'?`積立：${m.slice(1)}日ロック（日${pctv('r'+m.slice(1))}）`:m==='re'?'元本に足して回す':'毎月引き出す';
+const modeS=m=>m[0]==='s'?'積立'+m.slice(1)+'日':m==='re'?'再投入':'毎月出金';
+const pmL=(pm,b)=>pm==='full'?'最後まで':`${(b&&b.pOut?b.pOut/30:pm)}ヶ月で回収`;
+function today(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+function dayDate(c,n){const s=/^\d{4}-\d{2}-\d{2}$/.test(c.start)?c.start:today(),[y,m,d]=s.split('-').map(Number),t=new Date(y,m-1,d+n);return `${t.getFullYear()}/${t.getMonth()+1}/${t.getDate()}（${'日月火水木金土'[t.getDay()]}）`}
+function fillSel(){
+ const keep=i=>$(i).value;const v={fs:keep('fs'),fp:keep('fp'),fm:keep('fm')};
+ $('fs').innerHTML='<option value="auto">自動（最適）</option>'+ST.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+ $('fp').innerHTML='<option value="auto">自動（最適）</option>'+PLANS.map(p=>`<option value="${p}">${p}日（日${pctv('r'+p)}）</option>`).join('');
+ $('fm').innerHTML='<option value="auto">自動（最適）</option>'+MODES.map(m=>`<option value="${m}">${modeO(m)}</option>`).join('');
+ for(const k in v)$(k).value=[...$(k).options].some(o=>o.value===v[k])?v[k]:'auto'}
+function fillPm(){const M=Math.min(24,Math.max(1,Math.round(+$('months').value||1))),cur=$('pm').value;
+ let h='<option value="auto">自動（最適）</option><option value="full">最後まで回す</option>';
+ for(let k=1;k<M;k++)h+=`<option value="${k}">${k}ヶ月で引き出す</option>`;
+ $('pm').innerHTML=h;$('pm').value=[...$('pm').options].some(o=>o.value===cur)?cur:'auto'}
+function cfg(){const n=(i,d)=>{const x=parseFloat($(i).value);return isFinite(x)?x:d};
+ const months=Math.min(24,Math.max(1,Math.round(n('months',1))));let pm=$('pm').value;if(pm!=='auto'&&pm!=='full'){pm=+pm;if(!(pm>=1&&pm<months))pm='full'}
+ return{total:Math.max(0,n('total',0)),months,goal:$('goal').value,risk:Math.min(.99,Math.max(0,n('risk',0)/100)),
+  rate:{30:n('r30',0)/100,90:n('r90',0)/100,180:n('r180',0)/100,360:n('r360',0)/100},eff:Math.max(0,n('eff',100))/100,
+  u1:n('u1',0)/100,u2:n('u2',0)/100,t:[0,n('t1',0)/100,n('t2',0)/100,n('t3',0)/100],fee:n('fee',0)/100,fx:n('fx',0),min:Math.max(1,n('min',1000)),
+  rank:$('rank').value,unit:$('unit').value,start:$('start').value,fs:$('fs').value,fp:$('fp').value,fm:$('fm').value,pm}}
+function load(){try{const s=JSON.parse(localStorage.getItem('energySim3')||localStorage.getItem('energySim2')||'{}');
+ ['total','months','goal','risk','r30','r90','r180','r360','eff','u1','u2','t1','t2','t3','fee','fx','min','rank'].forEach(i=>{if(s[i]!==undefined)$(i).value=s[i]});return s}catch(e){return{}}}
+function save(){try{const s={};ids.forEach(i=>s[i]=$(i).value);localStorage.setItem('energySim3',JSON.stringify(s))}catch(e){}}
+const cname=ns=>{const m=ns.map(x=>/^サブ(\d+)$/.exec(x));if(ns.length>=3&&m.every(Boolean)&&m.every((x,i)=>i===0||+x[1]===+m[i-1][1]+1))return ns[0]+'〜'+ns[ns.length-1];return ns.join('・')};
+function groups(b){const g=[],ix={};b.a.forEach((x,i)=>{const k=[x.rk,Math.round(x.amt),Math.round(b.incP[i]),Math.round(b.incS[i])].join('|');if(ix[k]===undefined){ix[k]=g.length;g.push({i,ns:[]})}g[ix[k]].ns.push(x.nm)});return g}
+function src(b,i,gen){const a=b.a,u1=a[i].ch,u2=u1.flatMap(j=>a[j].ch),t={};
+ a.forEach((x,j)=>{let mx=c0.t[x.rk];for(const k of x.anc){const r=c0.t[a[k].rk];if(r>mx){if(k===i)(t[(r-mx)*100]=t[(r-mx)*100]||[]).push(x.nm);mx=r}}});
+ const L=(ns,p,w)=>`${gen?w+ns.length+'口座':cname(ns)}の運用益×${+p.toFixed(2)}%`;
+ return{uni:[u1.length?L(u1.map(j=>a[j].nm),c0.u1*100,'直下の'):'',u2.length?L(u2.map(j=>a[j].nm),c0.u2*100,'2段下の'):''].filter(Boolean).join(' ＋ '),tit:Object.entries(t).map(([p,ns])=>L(ns,+p,'下の')).join(' ＋ ')}}
+let c0,b0,res0,autoRes,timer;
+function text(b,c){
+ const u=c.unit,a=b.a,D=c.months*30,g=groups(b),T=c.total,sl=b.mode[0]==='s';
+ const out=[`【${man(T)}${u}の場合】（${c.months}ヶ月・${D}日）`,
+  '構成：'+g.map(x=>`${cname(x.ns)} ${x.ns.length>1?'各':''}${F(a[x.i].amt)}`).join('／')+`（${b.s.short}）`,
+  `元本：${b.pp}日ロック（日${(c.rate[b.pp]*c.eff*100).toFixed(2)}％）・${b.pm==='full'?'最後まで回す':pmL(b.pm,b)}`,
+  `報酬：${modeL(b.mode)}`,''];
+ for(const x of g){const i=x.i,s=a[i],inc=b.incP[i]+b.incS[i],many=x.ns.length>1;
+  out.push(`${cname(x.ns)}（${RK[s.rk]}${many?'・各':''}）`,`初期運用額 ${F(s.amt)}${u}`,`毎日の報酬（運用益＋ユニ＋タイトル）約${F(b.inc1[i]/30)}${u}`,`月利 ${P1(b.inc1[i]/s.amt*100)}％（1ヶ月目の報酬${F(b.inc1[i])}÷${F(s.amt)}）`);
+  if(sl)out.push(`積立元本${F(b.incP[i])}${u}`,`＋複利利益約${F(b.incS[i])}${u}`,`＝約${F(inc)}${u}`);
+  else out.push(`${b.mode==='out'?'受け取る報酬の合計':'元本に足す報酬の合計'}（手数料前）約${F(inc)}${u}`);
+  out.push(`${c.months}ヶ月合計 ${P1(inc/s.amt*100)}％（月平均 約${P1(inc/s.amt*100/c.months)}％）`,'')}
+ const iP=sum(b.incP),iS=sum(b.incS),i1=sum(b.inc1);
+ out.push('合計',`投入 ${F(T)}${u}`,`月利 ${(i1/T*100).toFixed(2)}％（1ヶ月目の報酬${F(i1)}÷${F(T)}）`);
+ if(sl)out.push(`積立元本${F(iP)}${u}＋複利利益約${F(iS)}${u}`,`＝約${F(iP+iS)}${u}`);else out.push(`報酬の合計（手数料前）約${F(iP+iS)}${u}`);
+ out.push(`総資産 ${F(b.total)}${u}／期間の最後に出せる額（手数料後）${F(b.net)}${u}／ロック中 ${F(b.locked)}${u}`);
+ if(c.goal==='ev')out.push(`停止リスク月${+(c.risk*100).toFixed(1)}％込みの見込み ${F(b.ev)}${u}`);
+ out.push('','※日利は上限値（の'+Math.round(c.eff*100)+'％）が毎日出る前提の理論上の数字です。利回りの約束ではありません',`※出金手数料 ${+(c.fee*100).toFixed(2)}%＋${c.fx}${u}/口座`);
+ alerts(b,c).forEach(x=>out.push('※'+x));
+ return out.join('\n')}
+function alerts(b,c){const r=[];
+ if(b.pOut)r.push(`元本は${dayDate(c,b.pOut)}（${b.pOut/30}ヶ月目）に引き出します（原資回収・手数料${+(c.fee*100).toFixed(2)}%）`);
+ if(b.pUnlock)r.push(`元本は${b.pp}日ロックのため、${dayDate(c,b.pUnlock)}まで出せません`);
+ if(b.sMax)r.push(b.sMin===b.sMax?`積立は${dayDate(c,b.sMin)}から出せます`:`積立は${dayDate(c,b.sMin)}〜${dayDate(c,b.sMax)}にかけて、少しずつ出せるようになります`);
+ if(c.goal==='ev')r.push(`毎月${+(c.risk*100).toFixed(1)}%の確率で止まり、止まったら中の残高はゼロとして計算しています`);
+ return r}
+function render(){
+ const c=cfg();c0=c;save();
+ $('goalHelp').textContent=GH[c.goal];$('riskBox').hidden=c.goal!=='ev';$('goalLab').textContent=GL[c.goal];
+ $('cap').textContent=c.total?'＝'+man(c.total)+c.unit:'';
+ const res=optimize(c);res0=res;
+ if(!res.length){b0=null;$('big').textContent='—';$('rows').innerHTML='<div class="row"><span>この金額では、選んだ構成を作れません（1口座の最低額に足りません）。金額を増やすか、構成を「自動」にしてください。</span></div>';['chips','alerts','better','tree','bars','mt','at','why','rt'].forEach(i=>$(i).innerHTML='');$('txt').value='';sbar();return}
+ const b=res[0],u=c.unit,T=c.total;b0=b;
+ $('big').innerHTML=`${F(b.score)}<small>${esc(u)}</small>`;
+ const up=b.score-T,rows=[['投入',F(T)],['増えた額',`<span class="hot">${up>=0?'+':''}${F(up)}</span>（${up>=0?'+':''}${P1(up/T*100)}%）`],['1ヶ月目の月利（全体）',P1(sum(b.inc1)/T*100)+'%']];
+ if(c.goal!=='total')rows.push(['総資産（ロック中も含む）',F(b.total)]);
+ if(c.goal!=='net')rows.push(['期間の最後に出せる額（手数料後）',F(b.net)]);
+ rows.push(['まだロック中で出せない額',F(b.locked)],['手数料の合計',F(b.fees)]);
+ $('rows').innerHTML=rows.map(([k,v])=>`<div class="row"><span>${k}</span><span class="num">${v}</span></div>`).join('');
+ const A=k=>c[k]==='auto'?'（自動）':'';
+ $('chips').innerHTML=[b.s.short+A('fs'),`元本${b.pp}日ロック${A('fp')}`,`元本：${pmL(b.pm,b)}${A('pm')}`,`報酬：${modeS(b.mode)}${A('fm')}`,c.months+'ヶ月'].map(x=>`<span class="chip">${esc(x)}</span>`).join('');
+ $('alerts').innerHTML=alerts(b,c).map(x=>`<li>${esc(x)}</li>`).join('');
+ const fixed=['fs','fp','fm','pm'].some(k=>c[k]!=='auto'),auto=fixed?optimize(c,true):res,best=fixed?auto[0]:null;autoRes=auto;
+ $('better').innerHTML=best&&Math.round(best.score)>Math.round(b.score)?`<span>全部「自動」にすると <b class="num">${F(best.score)}</b>（<span class="num">+${F(best.score-b.score)}</span>）</span><button type="button" data-auto="1">自動にする</button>`:'';
+ // tree
+ const a=b.a,node=i=>{const x=a[i];return `<div class="nd r${x.rk}"><b>${esc(x.nm)}</b><span>${RK[x.rk]}</span><em class="num">${F(x.amt)}</em><span>月利 ${P1(b.inc1[i]/x.amt*100)}%</span></div>`};
+ const l1=a[0].ch;let th=`<div class="lvl">${node(0)}</div>`;
+ if(l1.length)th+=`<div class="lvl">${l1.map(node).join('')}</div>`;
+ if(l1.some(i=>a[i].ch.length))th+=`<div class="lvl">${l1.map(i=>`<div class="grp">${a[i].ch.map(node).join('')}</div>`).join('')}</div>`;
+ $('tree').innerHTML=th;
+ // months
+ const mx=Math.max(1,...b.months.map(m=>m.tot));
+ $('bars').innerHTML=b.months.map((m,i)=>`<div class="bar"><span>${i+1}ヶ月</span><div class="trk">${m.cash>0?`<i class="c" style="width:${(m.cash/mx*100).toFixed(2)}%"></i>`:''}<i style="width:${((m.tot-m.cash)/mx*100).toFixed(2)}%"></i></div><b class="num">${F(m.tot)}</b></div>`).join('');
+ $('mt').innerHTML='<tr><th>月</th><th class="r">その月の報酬</th><th class="r">元本</th><th class="r">積立</th><th class="r">出金済み</th><th class="r">総資産</th><th class="r">増加（累計）</th></tr>'+
+  b.months.map((m,i)=>`<tr><td>${i+1}ヶ月</td><td class="r num">${F(m.inc)}</td><td class="r num">${F(m.P)}</td><td class="r num">${F(m.S)}</td><td class="r num">${F(m.cash)}</td><td class="r num">${F(m.tot)}</td><td class="r num">+${P1((m.tot-T)/T*100)}%</td></tr>`).join('');
+ // accounts
+ $('at').innerHTML='<tr class="hd"><th>口座</th><th>ランク</th><th class="r">初期</th><th class="r">毎日の報酬</th><th class="r">月利</th><th class="r">元本からの報酬</th><th class="r">積立からの報酬</th><th class="r">期末</th></tr>'+
+  groups(b).map(g=>{const i=g.i,x=a[i],many=g.ns.length>1;return `<tr><td>${esc(cname(g.ns))}${many?'（各）':''}${x.p>0&&!many?`（${esc(a[x.p].nm)}の下）`:''}</td><td>${RK[x.rk]}</td><td class="r num">${F(x.amt)}</td><td class="r num">${F(b.inc1[i]/30)}</td><td class="r num">${P1(b.inc1[i]/x.amt*100)}%</td><td class="r num">${F(b.incP[i])}</td><td class="r num">${F(b.incS[i])}</td><td class="r num">${F(b.P[i]+b.S[i]+b.pend[i])}</td></tr>`}).join('');
+ const rp=c.rate[b.pp]*c.eff*100;
+ $('why').innerHTML=groups(b).map(g=>{const i=g.i,x=a[i],s=src(b,i,g.ns.length>1);return `<p style="margin:10px 0 0"><b>${esc(cname(g.ns))}（${RK[x.rk]}${g.ns.length>1?'・各':''}）</b><br>運用益 ${F(x.amt)} × ${rp.toFixed(2)}% × 30日 ＝ ${F(b.own1[i])}`+
+  (b.uni1[i]?`<br>ユニ ${F(b.uni1[i])}（${esc(s.uni)}）`:'')+(b.tit1[i]?`<br>タイトル ${F(b.tit1[i])}（${esc(s.tit)}）`:'')+`<br>合計 ${F(b.inc1[i])}（1日あたり ${P1(b.inc1[i]/30)}）</p>`}).join('')+
+  `<p class="note">2ヶ月目以降は、積み立てた分の運用益と、それに付くユニ・タイトルが加わります。</p>`;
+ // ranking
+ const same=r=>r.s.id===b.s.id&&r.pp===b.pp&&r.mode===b.mode&&String(r.pm)===String(b.pm),seen=new Set(),rk=[];
+ for(const r of auto){const k=r.pp+r.mode+r.pm;if(seen.has(k))continue;seen.add(k);rk.push(r);if(rk.length>=8)break}
+ const rows2=rk.map((r,i)=>[String(i+1),r]);if(!rk.some(same))rows2.push(['いま',b]);
+ const how=r=>`${r.s.short}／元本${r.pp}日・${pmL(r.pm,r)}／${modeS(r.mode)}`;
+ $('rt').innerHTML='<tr class="hd"><th>順位</th><th>回し方</th><th class="r">総資産</th><th class="r">出せる額</th>'+(c.goal==='ev'?'<th class="r">見込み</th>':'')+'</tr>'+
+  rows2.map(([n,r])=>`<tr data-i="${auto.indexOf(r)}" style="cursor:pointer${same(r)?';background:color-mix(in srgb,var(--hot) 12%,transparent)':''}"><td>${n}${same(r)&&n!=='いま'?'（いま）':''}</td><td style="white-space:normal">${esc(how(r))}</td><td class="r num">${F(r.total)}</td><td class="r num">${F(r.net)}</td>${c.goal==='ev'?`<td class="r num">${F(r.ev)}</td>`:''}</tr>`).join('');
+ $('txt').value=text(b,c);
+ cmp();sbar();
+}
+function cmp(){let L=[];try{L=JSON.parse(localStorage.getItem('energySimCmp')||'[]')}catch(e){}
+ $('ct').innerHTML=L.length?'<tr class="hd"><th>条件</th><th class="r">総資産</th><th class="r">出せる額</th><th class="r">1ヶ月目の月利</th><th></th></tr>'+L.map((x,i)=>`<tr><td style="white-space:normal">${esc(x.l)}</td><td class="r num">${F(x.t)}</td><td class="r num">${F(x.n)}</td><td class="r num">${P1(x.m)}%</td><td><button type="button" data-del="${i}" style="min-height:36px">削除</button></td></tr>`).join(''):'';
+ $('cnote').hidden=L.length>0&&false}
+function sbar(){$('sbL').textContent=GL[c0?c0.goal:'total'];$('sbV').textContent=b0?F(b0.score)+' '+c0.unit:'—'}
+function msg(t){$('st').textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>$('st').textContent='',4000)}
+function soon(){clearTimeout(timer);timer=setTimeout(render,150)}
+$('f').addEventListener('input',e=>{if(e.target.id==='months')fillPm();if(/^r\d+$/.test(e.target.id))fillSel();soon()});
+$('f').addEventListener('change',soon);
+$('f').addEventListener('submit',e=>e.preventDefault());
+document.querySelectorAll('.qk').forEach(q=>q.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;$(q.dataset.t).value=t.dataset.v;if(q.dataset.t==='months')fillPm();render()}));
+$('presets').addEventListener('click',e=>{const t=e.target.closest('button[data-p]');if(!t)return;const p=PRE[+t.dataset.p];
+ ['total','months','goal','risk'].forEach(k=>{if(p[k]!==undefined)$(k).value=p[k]});fillPm();['fs','fp','pm','fm'].forEach(k=>$(k).value=p[k]);render();$('res').scrollIntoView({behavior:'smooth',block:'start'})});
+const toAuto=()=>{['fs','fp','pm','fm'].forEach(k=>$(k).value='auto');render()};
+$('autoAll').addEventListener('click',toAuto);
+$('better').addEventListener('click',e=>{if(e.target.closest('[data-auto]'))toAuto()});
+$('reset').addEventListener('click',()=>{SET.forEach(i=>$(i).value=defs[i]);fillSel();render()});
+$('rt').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');if(!tr||!autoRes)return;const r=autoRes[+tr.dataset.i];if(!r)return;
+ $('fs').value=r.s.id;$('fp').value=String(r.pp);$('pm').value=r.pm==='full'?'full':String(r.pm);$('fm').value=r.mode;render();$('res').scrollIntoView({behavior:'smooth',block:'start'})});
+$('copy').addEventListener('click',()=>{const t=$('txt').value;if(!t)return;
+ const fb=()=>{$('txt').focus();$('txt').select();msg('自動でコピーできませんでした。下の「共有用テキスト」を長押ししてコピーしてください')};
+ try{navigator.clipboard.writeText(t).then(()=>msg('コピーしました'),fb)}catch(e){fb()}});
+$('keep').addEventListener('click',()=>{if(!b0)return;const c=c0,b=b0;let L=[];try{L=JSON.parse(localStorage.getItem('energySimCmp')||'[]')}catch(e){}
+ L.unshift({l:`${man(c.total)}・${c.months}ヶ月・${b.s.short}・元本${b.pp}日（${pmL(b.pm,b)}）・${modeS(b.mode)}${c.goal==='ev'?`・見込み${F(b.ev)}`:''}`,t:b.total,n:b.net,m:sum(b.inc1)/c.total*100});
+ L=L.slice(0,6);try{localStorage.setItem('energySimCmp',JSON.stringify(L));msg('保存しました（下の「保存した結果と比べる」）')}catch(e){msg('このブラウザでは保存できませんでした')}cmp()});
+$('ct').addEventListener('click',e=>{const t=e.target.closest('[data-del]');if(!t)return;let L=[];try{L=JSON.parse(localStorage.getItem('energySimCmp')||'[]')}catch(e){}L.splice(+t.dataset.del,1);try{localStorage.setItem('energySimCmp',JSON.stringify(L))}catch(e){}cmp()});
+$('sbB').addEventListener('click',()=>$('res').scrollIntoView({behavior:'smooth',block:'start'}));
+const io=new IntersectionObserver(en=>{const vis=en[0].isIntersecting;$('sb').classList.toggle('on',!vis&&window.innerWidth<=700)});io.observe($('res'));
+fillSel();const saved=load();fillPm();
+['fs','fp','pm','fm'].forEach(k=>{if(saved[k]!==undefined&&[...$(k).options].some(o=>o.value===String(saved[k])))$(k).value=saved[k]});
+$('start').value=today();
+render();
+}
+</script>
+</body></html>
